@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "audio_player.h"
 #include "clap_detector.h"
+#include "led.h"
 
 // Placeholder until the state machine exists: plays each track once.
 void setup()
@@ -16,6 +17,8 @@ void setup()
     Serial.println("Microphone initialized!");
   }
 
+  initLED();
+  displayInitials("Hi");
   // Dummy code to test the audio
   delay(3000);
   audioPlay(STARK_ARRIVED);
@@ -25,6 +28,7 @@ void setup()
   clapEnable();
 
   Serial.println("Microphone clap detection enabled!");
+  clearLED();
 }
 
 void loop() {

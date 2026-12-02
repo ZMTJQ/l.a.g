@@ -84,7 +84,6 @@ bool initBLE()
         return false;
     }
 
-    Serial.println("BLE started; starting scan.");
     return BLE.scan(true) != 0;
 }
 

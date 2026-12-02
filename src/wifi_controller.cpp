@@ -4,7 +4,7 @@
 #include "wifi_controller.h"
 #include "wifi_secrets.h"
 
-static const char* kasaIP = "192.168.1.190";
+static const char* kasaIP = "10.254.183.182";
 static const uint16_t kasaPort = 9999;
 
 constexpr unsigned long RETRY_MS = 10000;

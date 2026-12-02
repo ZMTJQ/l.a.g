@@ -19,11 +19,6 @@ void setup()
 
   initLED();
   displayInitials("Hi");
-  // Dummy code to test the audio
-  delay(3000);
-  audioPlay(STARK_ARRIVED);
-  delay(3000);
-  audioPlay(STARK_LEFT);
 
   clapEnable();
 
@@ -37,6 +32,7 @@ void loop() {
 
   if (clapDetected()) {
     Serial.println("Clap detected!");
+    audioPlay(STARK_ARRIVED);
     clapClearFlag();
   }
 }

@@ -1,0 +1,27 @@
+#include <Arduino.h>
+#include "board_comm.h"
+#include "wifi_controller.h"
+
+void setup()
+{
+    Serial.begin(115200);
+
+    initBoardComm();
+    initWiFi();
+}
+
+void loop()
+{
+    updateBoardComm();
+
+    if (hasToggleRequest()) {
+        if (toggleLight()) {
+            acknowledgeToggle();
+        }
+        else {
+            Serial.println("Light toggle failed");
+        }
+    }
+
+    updateWiFi();
+}

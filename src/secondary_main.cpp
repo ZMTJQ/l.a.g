@@ -15,10 +15,12 @@ void loop()
     updateBoardComm();
 
     if (hasToggleRequest()) {
+        Serial.println("Toggle request received");
+
         if (toggleLight()) {
             acknowledgeToggle();
-        }
-        else {
+            Serial.println("Light toggled successfully");
+        } else {
             Serial.println("Light toggle failed");
         }
     }

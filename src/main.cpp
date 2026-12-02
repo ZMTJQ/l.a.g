@@ -1,38 +1,43 @@
 #include <Arduino.h>
-#include "audio_player.h"
 #include "clap_detector.h"
-#include "led.h"
+#include "board_comm.h"
 
-// Placeholder until the state machine exists: plays each track once.
 void setup()
 {
-  Serial.begin(115200);
-  audioInit();
+    Serial.begin(115200);
 
-  // mic initialization
-  if (!clapInit(300)) {
-    Serial.println("Microphone initialization failed!");
-  } 
-  else {
-    Serial.println("Microphone initialized!");
-  }
+    initBoardComm();
 
-  initLED();
-  displayInitials("Hi");
-
-  clapEnable();
-
-  Serial.println("Microphone clap detection enabled!");
-  clearLED();
+    if (clapInit(300)) {
+        clapEnable();
+        Serial.println("Clap detection enabled");
+    } else {
+        Serial.println("Microphone initialization failed");
+    }
 }
 
-void loop() {
-  
-  clapUpdate();
+void loop()
+{
+    clapUpdate();
+    updateBoardComm();
 
-  if (clapDetected()) {
-    Serial.println("Clap detected!");
-    audioPlay(STARK_ARRIVED);
-    clapClearFlag();
-  }
+    if (clapDetected()) {
+        clapClearFlag();
+
+        Serial.println("Clap detected!");
+
+        if (sendLightToggle()) {
+            Serial.println("Toggle request sent");
+        } else {
+            Serial.println("Request rejected");
+        }
+    }
+
+    if (isToggleAcknowledged()) {
+        Serial.println("Light toggled successfully");
+    }
+
+    if (hasToggleTimedOut()) {
+        Serial.println("Light toggle timed out");
+    }
 }

@@ -27,7 +27,7 @@ void audioStop()
 
 void audioSetVolume(int v)
 {
-  volume = min(v, MAX_VOLUME);
+  volume = constrain(v, 0, MAX_VOLUME);
   mp3.volume(volume);
 }
 

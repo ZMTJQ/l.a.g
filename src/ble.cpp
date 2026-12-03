@@ -15,6 +15,8 @@ namespace
     constexpr uint8_t IBEACON_TYPE = 0x02;
     constexpr uint8_t IBEACON_DATA_LENGTH = 0x15;
     constexpr int IBEACON_MANUFACTURER_DATA_LENGTH = 25;
+    constexpr unsigned long SCAN_RESTART_INTERVAL = 1000;
+    unsigned long scanStartedAt = 0;
 
     String formatUuid(const uint8_t *bytes)
     {
@@ -71,41 +73,48 @@ namespace
 // start BLE scanning
 bool initBLE()
 {
-    constexpr int MAX_INIT_ATTEMPTS = 3;
-
-    for (int attempt = 0; attempt < MAX_INIT_ATTEMPTS; ++attempt)
+    if (!BLE.begin())
     {
-        if (BLE.begin())
-        {
-            return BLE.scan(true) != 0;
-        }
+        Serial.println("BLE failed to start. Attempting an ESP32 reset...");
+        Serial.println("The board may disconnect briefly; reopen Serial Monitor if needed.");
+        delay(1000);
 
-        if (attempt + 1 < MAX_INIT_ATTEMPTS)
-        {
-            delay(1000);
-        }
+        static const char RESET[] = "AT+RESET\n";
+        Serial2.write(RESET, sizeof(RESET) - 1);
+        delay(2000);
+        NVIC_SystemReset();
+        return false;
     }
 
-    return false;
+    const int scanResult = BLE.scan();
+    scanStartedAt = millis();
+    return scanResult != 0;
 }
 
-// process BLE activity/signals received
+// Restart duplicate-filtered scanning to allow fresh reports from known devices.
 void pollBLE()
 {
-    BLE.poll();
-}
-
-// retrieves only iBeacon devices for consideration
-bool getNextBLEObservation(BLEObservation &observation)
-{
-    BLEDevice device;
-    while ((device = BLE.available()))
+    if (millis() - scanStartedAt < SCAN_RESTART_INTERVAL)
     {
-        if (parseIBeacon(device, observation))
-        {
-            return true;
-        }
+        return;
     }
 
-    return false;
+    BLE.stopScan();
+    if (BLE.scan() == 0)
+    {
+        Serial.println("ERROR: BLE scan restart failed.");
+    }
+    scanStartedAt = millis();
+}
+
+// BLE.available() polls the BLE stack and returns at most one queued device.
+bool getNextBLEObservation(BLEObservation &observation)
+{
+    BLEDevice device = BLE.available();
+    if (!device)
+    {
+        return false;
+    }
+
+    return parseIBeacon(device, observation);
 }

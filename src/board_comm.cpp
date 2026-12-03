@@ -32,9 +32,11 @@ static bool inProgress;
 void initBoardComm()
 {
 #ifdef LAG_PRIMARY
+#ifndef LAG_MOCK_TOGGLE
     pinMode(REQUEST_PIN, OUTPUT);
     digitalWrite(REQUEST_PIN, LOW);
     pinMode(ACK_PIN, INPUT);
+#endif
 
     state = LinkState::WAIT_CLEAR;
     started = millis();
@@ -54,6 +56,7 @@ void initBoardComm()
 void updateBoardComm()
 {
 #ifdef LAG_PRIMARY
+#ifndef LAG_MOCK_TOGGLE
     switch (state) {
         case LinkState::IDLE:
             break;
@@ -85,6 +88,7 @@ void updateBoardComm()
         case LinkState::FAULT:
             break;
     }
+#endif
 #else
     if (digitalRead(REQUEST_PIN) == LOW) {
         digitalWrite(ACK_PIN, LOW);
@@ -103,6 +107,10 @@ void updateBoardComm()
 
 bool sendLightToggle()
 {
+#ifdef LAG_MOCK_TOGGLE
+    Serial.println("MOCK: Light toggle requested; no smart plug action performed.");
+    return true;
+#else
     if (state != LinkState::IDLE ||
         digitalRead(ACK_PIN) != LOW) {
         return false;
@@ -113,6 +121,7 @@ bool sendLightToggle()
     state = LinkState::WAIT_ACK;
 
     return true;
+#endif
 }
 
 bool isToggleAcknowledged()

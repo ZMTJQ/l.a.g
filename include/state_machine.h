@@ -4,12 +4,11 @@
 #include <Arduino.h>
 #include "users.h"
 
-const int ENTRY_THRESHOLD = -65;
-const int EXIT_THRESHOLD = -75;
-const unsigned long ENTRY_DURATION = 3000;
-const unsigned long EXIT_DURATION = 3000;
-const unsigned long BLE_TIMEOUT = 10000;
-const unsigned long LOOP_INTERVAL = 10;
+const int ENTRY_THRESHOLD = -37;
+const int EXIT_THRESHOLD = -50;
+const unsigned long ENTRY_DURATION = 2000;
+const unsigned long EXIT_DURATION = 2000;
+const unsigned long BLE_TIMEOUT = 5000;
 const int RSSI_BUFFER_LENGTH = 5;
 
 enum SystemState
@@ -39,7 +38,6 @@ int nextRSSIIndex = 0;
 unsigned long lastSeenTime = 0;
 unsigned long entryStartTime = 0;
 unsigned long exitStartTime = 0;
-unsigned long lastStateUpdate = 0;
 bool entryTimerStarted = false;
 bool exitTimerStarted = false;
 

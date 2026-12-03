@@ -13,6 +13,7 @@ void setup()
   }
 
   initLED();
+  audioInit();
   if (!initBLE())
   {
     Serial.println("ERROR: BLE initialization or scan start failed.");
@@ -69,6 +70,7 @@ void clearCandidate()
 void returnToScan()
 {
   clearLED();
+  audioPlay(STARK_LEFT);
   activeBeacon = {"", 0, 0};
   activeUser = nullptr;
   exitStartTime = 0;
@@ -83,6 +85,8 @@ void startCandidate(const BLEObservation &observation, unsigned long now)
   candidate = {observation.uuid, observation.major, observation.minor};
   addRSSI(observation.rssi);
   lastSeenTime = now;
+  entryStartTime = now;
+  entryTimerStarted = true;
   currentState = VERIFY;
 
   Serial.print("Candidate selected: ");
@@ -102,6 +106,7 @@ void greetUser()
 
   if (activeUser != nullptr)
   {
+    audioPlay(STARK_ARRIVED);
     displayInitials(activeUser->initials);
     Serial.print("Recognized user: ");
     Serial.println(activeUser->name);
@@ -112,8 +117,9 @@ void greetUser()
     Serial.println("Unrecognized iBeacon.");
   }
 
-  exitStartTime = 0;
-  exitTimerStarted = false;
+  clearRSSIWindow();
+  exitStartTime = millis();
+  exitTimerStarted = true;
   currentState = MONITOR;
   Serial.println("Entering MONITOR.");
 }
@@ -134,48 +140,32 @@ void updateState(const BLEObservation *observation, unsigned long now)
     {
       addRSSI(observation->rssi);
       lastSeenTime = now;
-
-      if (rssiCount == RSSI_BUFFER_LENGTH)
-      {
-        const int average = averageRSSI();
-        Serial.print("VERIFY average RSSI: ");
-        Serial.println(average);
-
-        if (average < ENTRY_THRESHOLD)
-        {
-          Serial.println("Candidate below entry threshold; restarting scan.");
-          clearCandidate();
-          currentState = SCAN;
-          break;
-        }
-
-        if (!entryTimerStarted)
-        {
-          entryStartTime = now;
-          entryTimerStarted = true;
-          Serial.println("Entry qualification timer started.");
-        }
-      }
     }
 
     if (currentState == VERIFY)
     {
-      if (now - lastSeenTime >= BLE_TIMEOUT)
+      if (entryTimerStarted && now - entryStartTime >= ENTRY_DURATION)
       {
-        Serial.println("Candidate timed out during VERIFY.");
-        clearCandidate();
-        currentState = SCAN;
-      }
-      else if (entryTimerStarted && now - entryStartTime >= ENTRY_DURATION)
-      {
-        activeBeacon = candidate;
-        entryTimerStarted = false;
-        entryStartTime = 0;
-        exitStartTime = 0;
-        exitTimerStarted = false;
-        activeUser = findUser(activeBeacon.uuid, activeBeacon.major, activeBeacon.minor);
-        currentState = GREET;
-        Serial.println("Entry verified; entering GREET.");
+        const int average = averageRSSI();
+        if (rssiCount > 0 && average >= ENTRY_THRESHOLD)
+        {
+          activeBeacon = candidate;
+          entryTimerStarted = false;
+          entryStartTime = 0;
+          exitStartTime = 0;
+          exitTimerStarted = false;
+          activeUser = findUser(activeBeacon.uuid, activeBeacon.major, activeBeacon.minor);
+          lastSeenTime = now;
+          currentState = GREET;
+          Serial.println("Candidate verified; entering GREET.");
+          greetUser();
+        }
+        else
+        {
+          Serial.println("Candidate failed VERIFY; returning to SCAN.");
+          clearCandidate();
+          currentState = SCAN;
+        }
       }
     }
     break;
@@ -189,28 +179,6 @@ void updateState(const BLEObservation *observation, unsigned long now)
     {
       addRSSI(observation->rssi);
       lastSeenTime = now;
-
-      if (rssiCount == RSSI_BUFFER_LENGTH)
-      {
-        const int average = averageRSSI();
-        Serial.print("MONITOR average RSSI: ");
-        Serial.println(average);
-
-        if (average < EXIT_THRESHOLD)
-        {
-          if (!exitTimerStarted)
-          {
-            exitStartTime = now;
-            exitTimerStarted = true;
-            Serial.println("Exit qualification timer started.");
-          }
-        }
-        else
-        {
-          exitStartTime = 0;
-          exitTimerStarted = false;
-        }
-      }
     }
 
     if (now - lastSeenTime >= BLE_TIMEOUT)
@@ -220,8 +188,16 @@ void updateState(const BLEObservation *observation, unsigned long now)
     }
     else if (exitTimerStarted && now - exitStartTime >= EXIT_DURATION)
     {
-      Serial.println("Exit verified.");
-      returnToScan();
+      if (rssiCount > 0 && averageRSSI() < EXIT_THRESHOLD)
+      {
+        Serial.println("Exit verified.");
+        returnToScan();
+      }
+      else
+      {
+        clearRSSIWindow();
+        exitStartTime = now;
+      }
     }
     break;
   }
@@ -231,18 +207,17 @@ void loop()
 {
   pollBLE();
 
-  const unsigned long now = millis();
   BLEObservation observation;
-  while (getNextBLEObservation(observation))
+  const unsigned long callStartedAt = millis();
+  const bool hasObservation = getNextBLEObservation(observation);
+  const unsigned long callDuration = millis() - callStartedAt;
+  if (callDuration > 100)
   {
-    Serial.print("iBeacon RSSI: ");
-    Serial.println(observation.rssi);
-    updateState(&observation, now);
+    Serial.print("BLE observation read took ");
+    Serial.print(callDuration);
+    Serial.println(" ms.");
   }
 
-  if (now - lastStateUpdate >= LOOP_INTERVAL)
-  {
-    lastStateUpdate = now;
-    updateState(nullptr, now);
-  }
+  const unsigned long now = millis();
+  updateState(hasObservation ? &observation : nullptr, now);
 }

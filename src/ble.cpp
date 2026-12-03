@@ -15,6 +15,8 @@ namespace
     constexpr uint8_t IBEACON_TYPE = 0x02;
     constexpr uint8_t IBEACON_DATA_LENGTH = 0x15;
     constexpr int IBEACON_MANUFACTURER_DATA_LENGTH = 25;
+    constexpr unsigned long SCAN_RESTART_INTERVAL = 1000;
+    unsigned long scanStartedAt = 0;
 
     String formatUuid(const uint8_t *bytes)
     {
@@ -84,26 +86,35 @@ bool initBLE()
         return false;
     }
 
-    return BLE.scan(true) != 0;
+    const int scanResult = BLE.scan();
+    scanStartedAt = millis();
+    return scanResult != 0;
 }
 
-// process BLE activity/signals received
+// Restart duplicate-filtered scanning to allow fresh reports from known devices.
 void pollBLE()
 {
-    BLE.poll();
-}
-
-// retrieves only iBeacon devices for consideration
-bool getNextBLEObservation(BLEObservation &observation)
-{
-    BLEDevice device;
-    while ((device = BLE.available()))
+    if (millis() - scanStartedAt < SCAN_RESTART_INTERVAL)
     {
-        if (parseIBeacon(device, observation))
-        {
-            return true;
-        }
+        return;
     }
 
-    return false;
+    BLE.stopScan();
+    if (BLE.scan() == 0)
+    {
+        Serial.println("ERROR: BLE scan restart failed.");
+    }
+    scanStartedAt = millis();
+}
+
+// BLE.available() polls the BLE stack and returns at most one queued device.
+bool getNextBLEObservation(BLEObservation &observation)
+{
+    BLEDevice device = BLE.available();
+    if (!device)
+    {
+        return false;
+    }
+
+    return parseIBeacon(device, observation);
 }

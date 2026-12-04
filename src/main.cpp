@@ -1,6 +1,10 @@
 #include <Arduino.h>
+#include <WDT.h>
 #include "clap_detector.h"
 #include "board_comm.h"
+
+// Reset if loop() stops running for this long
+static const unsigned long WATCHDOG_TIMEOUT_MS = 4000;
 
 void setup()
 {
@@ -14,10 +18,19 @@ void setup()
     } else {
         Serial.println("Microphone initialization failed");
     }
+
+    // Start last so slow setup steps can't trigger a reset
+    if (WDT.begin(WATCHDOG_TIMEOUT_MS)) {
+        Serial.println("Watchdog enabled");
+    } else {
+        Serial.println("Watchdog initialization failed");
+    }
 }
 
 void loop()
 {
+    WDT.refresh();  // pet the watchdog
+
     clapUpdate();
     updateBoardComm();
 

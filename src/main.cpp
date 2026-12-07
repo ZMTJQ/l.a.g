@@ -5,6 +5,11 @@
 #include "state_machine.h"
 #include "audio_player.h"
 #include "led.h"
+#include "track_link.h"
+
+// latest enter/exit tracks from the secondary
+static int enterTrack = 0;
+static int exitTrack = 0;
 
 void setup()
 {
@@ -13,6 +18,7 @@ void setup()
     initLED();
     audioInit();
     initBoardComm();
+    initTrackLink();
     initFSM();
 
     if (clapInit(300)) {
@@ -38,9 +44,19 @@ void loop()
     updateBoardComm();
     pollBLE();
 
+    int newEnter, newExit;
+    if (getNewTracks(newEnter, newExit) &&
+        (newEnter != enterTrack || newExit != exitTrack)) {
+        enterTrack = newEnter;
+        exitTrack = newExit;
+        Serial.println(String("New tracks: enter=") + enterTrack + " exit=" + exitTrack);
+    }
+
     FSMInput input = {};
     input.bleDetected = getNextBLEObservation(input.ble);
     input.clap = clapDetected();
+    input.enterTrack = enterTrack;
+    input.exitTrack = exitTrack;
     if (input.clap) {
         clapClearFlag();
     }

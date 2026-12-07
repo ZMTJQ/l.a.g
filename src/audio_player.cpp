@@ -1,22 +1,28 @@
 #include <Arduino.h>
 #include <MD_YX5300.h>
+#include <SoftwareSerial.h>
 #include "audio_player.h"
 
 static const int MAX_VOLUME = 30;
 
-static MD_YX5300 mp3(Serial1);
+static const int MP3_RX_PIN = 2;
+static const int MP3_TX_PIN = 3; 
+
+static SoftwareSerial mp3Serial(MP3_RX_PIN, MP3_TX_PIN);
+static MD_YX5300 mp3(mp3Serial);
 static int volume = MAX_VOLUME;
 
 void audioInit()
 {
-  Serial1.begin(MD_YX5300::SERIAL_BPS);
+  mp3Serial.begin(MD_YX5300::SERIAL_BPS);
   mp3.begin();                 // waits for the module to boot
   mp3.setSynchronous(false);   // don't wait for a reply after each command
   audioSetVolume(volume);
 }
 
-void audioPlay(AudioTrack track)
+void audioPlay(int track)
 {
+  if (track < 1 || track > 255) return;  // 0 = nobody selected
   mp3.playTrack(track);
 }
 

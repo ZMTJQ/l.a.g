@@ -4,7 +4,9 @@
 #include "wifi_controller.h"
 #include "wifi_secrets.h"
 
-static const char* kasaIP = "10.254.183.182";
+// The plug's address on the current WiFi network.
+// NOTE: It changes when you switch networks
+static const char* kasaIP = "192.168.0.132";
 static const uint16_t kasaPort = 9999;
 
 constexpr unsigned long RETRY_MS = 10000;

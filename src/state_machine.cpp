@@ -77,11 +77,11 @@ namespace
         lastSeenTime = NO_TIME;
     }
 
-    void endVisit()
+    void endVisit(int exitTrack)
     {
         if (activeUser != nullptr)
         {
-            audioPlay(STARK_LEFT);
+            audioPlay(exitTrack);
         }
 
         clearLED();
@@ -195,7 +195,7 @@ State updateFSM(const FSMInput &input, unsigned long clock)
         if (activeUser != nullptr)
         {
             // Transition 3 -> 4(a): greet a registered user.
-            audioPlay(STARK_ARRIVED);
+            audioPlay(input.enterTrack);
             displayInitials(activeUser->initials);
             Serial.print("Recognized user: ");
             Serial.println(activeUser->name);
@@ -227,7 +227,7 @@ State updateFSM(const FSMInput &input, unsigned long clock)
         {
             // Transition 4 -> 1(b): no tracked beacon observation before timeout.
             Serial.println("Active beacon timed out.");
-            endVisit();
+            endVisit(input.exitTrack);
         }
         else if (input.clap)
         {
@@ -248,7 +248,7 @@ State updateFSM(const FSMInput &input, unsigned long clock)
             {
                 // Transition 4 -> 1(a): the completed RSSI window verifies exit.
                 Serial.println("Exit verified.");
-                endVisit();
+                endVisit(input.exitTrack);
             }
             else
             {

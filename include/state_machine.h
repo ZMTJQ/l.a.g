@@ -19,6 +19,8 @@ struct FSMInput
     bool bleDetected;    // true if a new BLE observation arrived this tick
     BLEObservation ble;  // bleID (uuid/major/minor) and bleRSSI; only valid if bleDetected
     bool clap;           // true if a clap was detected this tick
+    int enterTrack;      // track to play on greet 
+    int exitTrack;       // track to play on goodbye 
 };
 
 // Tunable constants (spec section 4)

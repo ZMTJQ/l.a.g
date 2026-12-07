@@ -1,12 +1,19 @@
 #include <Arduino.h>
 #include "clap_detector.h"
 #include "board_comm.h"
+#include "ble.h"
+#include "state_machine.h"
+#include "audio_player.h"
+#include "led.h"
 
 void setup()
 {
     Serial.begin(115200);
 
+    initLED();
+    audioInit();
     initBoardComm();
+    initFSM();
 
     if (clapInit(300)) {
         clapEnable();
@@ -14,30 +21,36 @@ void setup()
     } else {
         Serial.println("Microphone initialization failed");
     }
+
+    if (!initBLE()) {
+        Serial.println("BLE initialization or scan start failed.");
+        while (true) {
+            delay(1000);
+        }
+    }
+
+    Serial.println("L.A.G. system ready.");
 }
 
 void loop()
 {
     clapUpdate();
     updateBoardComm();
+    pollBLE();
 
-    if (clapDetected()) {
+    FSMInput input = {};
+    input.bleDetected = getNextBLEObservation(input.ble);
+    input.clap = clapDetected();
+    if (input.clap) {
         clapClearFlag();
-
-        Serial.println("Clap detected!");
-
-        if (sendLightToggle()) {
-            Serial.println("Toggle request sent");
-        } else {
-            Serial.println("Request rejected");
-        }
     }
+
+    updateFSM(input, millis());
 
     if (isToggleAcknowledged()) {
-        Serial.println("Light toggled successfully");
+        Serial.println("Light toggled successfully.");
     }
-
     if (hasToggleTimedOut()) {
-        Serial.println("Light toggle timed out");
+        Serial.println("Light toggle timed out.");
     }
 }

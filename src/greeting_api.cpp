@@ -11,8 +11,8 @@ static long TIMEOUT_MS = 5000;
 static WiFiSSLClient client; // needed becuase vercel doesn't allow straight http
 
 // template values
-static const Greeting GREETING_FAILED = {GREETING_ERROR, 0, 0};
-static const Greeting NOBODY_SELECTED = {GREETING_NONE, 0, 0};
+static const Greeting GREETING_FAILED = {GREETING_ERROR, 0, 0, ""};
+static const Greeting NOBODY_SELECTED = {GREETING_NONE, 0, 0, ""};
 
 Greeting fetchGreeting()
 {
@@ -79,10 +79,12 @@ Greeting fetchGreeting()
         return NOBODY_SELECTED;
     }
 
-    Greeting greeting = {GREETING_OK, body["enter"], body["exit"]};
+    Greeting greeting = {GREETING_OK, body["enter"], body["exit"], body["initials"] | ""};
 
     Serial.print("Greeting API: ");
     Serial.print(body["name"] | "(no name)");
+    Serial.print(" initials=");
+    Serial.print(greeting.initials);
     Serial.print(" enter=");
     Serial.print(greeting.enterTrack);
     Serial.print(" exit=");

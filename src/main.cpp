@@ -7,9 +7,10 @@
 #include "led.h"
 #include "track_link.h"
 
-// latest enter/exit tracks from the secondary
+// latest selection from the secondary
 static int enterTrack = 0;
 static int exitTrack = 0;
+static String initials = ""; 
 
 void setup()
 {
@@ -45,11 +46,14 @@ void loop()
     pollBLE();
 
     int newEnter, newExit;
-    if (getNewTracks(newEnter, newExit) &&
-        (newEnter != enterTrack || newExit != exitTrack)) {
+    String newInitials;
+    if (getNewGreeting(newEnter, newExit, newInitials) &&
+        (newEnter != enterTrack || newExit != exitTrack || newInitials != initials)) {
         enterTrack = newEnter;
         exitTrack = newExit;
-        Serial.println(String("New tracks: enter=") + enterTrack + " exit=" + exitTrack);
+        initials = newInitials;
+        Serial.println(String("New selection: initials=") + initials +
+                       " enter=" + enterTrack + " exit=" + exitTrack);
     }
 
     FSMInput input = {};
@@ -57,6 +61,7 @@ void loop()
     input.clap = clapDetected();
     input.enterTrack = enterTrack;
     input.exitTrack = exitTrack;
+    input.initials = initials.length() > 0 ? initials.c_str() : nullptr;
     if (input.clap) {
         clapClearFlag();
     }

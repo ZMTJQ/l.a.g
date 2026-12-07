@@ -9,9 +9,10 @@ static long GREETING_POLL_MS = 25000;
 static long lastPoll = 0;
 static bool polledOnce = false;
 
-// Current enter/exit tracks
+// Current selection (empty initials and 0/0 tracks = nobody selected)
 static int enterTrack = 0;
 static int exitTrack = 0;
+static String initials = "";
 
 static void pollGreeting()
 {
@@ -25,24 +26,27 @@ static void pollGreeting()
     Greeting greeting = fetchGreeting();
     switch (greeting.result) {
         case GREETING_OK:
-            if (greeting.enterTrack != enterTrack || greeting.exitTrack != exitTrack) {
+            if (greeting.enterTrack != enterTrack || greeting.exitTrack != exitTrack ||
+                greeting.initials != initials) {
                 enterTrack = greeting.enterTrack;
                 exitTrack = greeting.exitTrack;
-                Serial.println("Tracks changed");
+                initials = greeting.initials;
+                Serial.println("Selection changed");
             }
             break;
 
         case GREETING_NONE:
             enterTrack = 0;
             exitTrack = 0;
+            initials = "";
             break;
 
         case GREETING_ERROR:
             return;
     }
 
-    if (!sendTracks(enterTrack, exitTrack)) {
-        Serial.println("Sending tracks to primary failed");
+    if (!sendGreeting(enterTrack, exitTrack, initials)) {
+        Serial.println("Sending greeting to primary failed");
     }
 }
 

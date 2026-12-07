@@ -9,10 +9,13 @@ enum GreetingResult {
     GREETING_ERROR   // server error
 };
 
+#include <Arduino.h>
+
 struct Greeting {
     GreetingResult result;
     int enterTrack;  // only if result = GREETING_OK
     int exitTrack;   // only if = GREETING_OK
+    String initials; 
 };
 
 Greeting fetchGreeting();

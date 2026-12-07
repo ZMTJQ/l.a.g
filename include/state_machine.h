@@ -20,7 +20,8 @@ struct FSMInput
     BLEObservation ble;  // bleID (uuid/major/minor) and bleRSSI; only valid if bleDetected
     bool clap;           // true if a clap was detected this tick
     int enterTrack;      // track to play on greet 
-    int exitTrack;       // track to play on goodbye 
+    int exitTrack;       // track to play on goodbye
+    const char *initials; // initials to show on greet
 };
 
 // Tunable constants (spec section 4)

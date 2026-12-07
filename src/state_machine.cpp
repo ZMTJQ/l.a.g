@@ -196,7 +196,9 @@ State updateFSM(const FSMInput &input, unsigned long clock)
         {
             // Transition 3 -> 4(a): greet a registered user.
             audioPlay(input.enterTrack);
-            displayInitials(activeUser->initials);
+            // Show the website selection's initials, or the beacon user's if
+            // nobody is selected
+            displayInitials(input.initials != nullptr ? input.initials : activeUser->initials);
             Serial.print("Recognized user: ");
             Serial.println(activeUser->name);
         }

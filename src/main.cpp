@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <WDT.h>
 #include "clap_detector.h"
 #include "board_comm.h"
 #include "ble.h"
@@ -10,7 +11,10 @@
 // latest selection from the secondary
 static int enterTrack = 0;
 static int exitTrack = 0;
-static String initials = ""; 
+static String initials = "";
+
+// resets the board if loop() stops running for this long
+static const long WATCHDOG_TIMEOUT_MS = 2000;
 
 void setup()
 {
@@ -36,11 +40,16 @@ void setup()
         }
     }
 
+    if (!WDT.begin(WATCHDOG_TIMEOUT_MS)) {
+        Serial.println("Watchdog failed to start");
+    }
+
     Serial.println("L.A.G. system ready.");
 }
 
 void loop()
 {
+    WDT.refresh();
     clapUpdate();
     updateBoardComm();
     pollBLE();

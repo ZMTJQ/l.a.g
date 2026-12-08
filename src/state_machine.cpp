@@ -1,135 +1,277 @@
 #include "state_machine.h"
-#include "users.h"
 #include "audio_player.h"
+#include "board_comm.h"
 #include "led.h"
+#include "users.h"
 
-// ---------------------------------------------------------------------------
-// State variables (spec section 4). Private to this file.
-// ---------------------------------------------------------------------------
-
-// Stands in for "None" on timestamps
-static const unsigned long NO_TIME = 0xFFFFFFFF;
-
-// A BLE beacon being tracked (candidate or active user)
-struct Beacon
+namespace
 {
-    bool valid;      // false means "None"
-    String uuid;     // uuid + major + minor together form the bleID
-    int major;
-    int minor;
-    float avgRSSI;
-};
+    constexpr unsigned long NO_TIME = 0xFFFFFFFFUL;
 
-static State curState;
-static Beacon candidate;
-static Beacon activeUser;
-static const User *activeUserProfile;  // non-null iff userRecognized
+    struct Beacon
+    {
+        bool valid;
+        String uuid;
+        uint16_t major;
+        uint16_t minor;
+        float avgRSSI;
+    };
 
-// rssiBuf: the RSSI_BUF_SIZE most recent readings (circular buffer)
-static int rssiBuf[RSSI_BUF_SIZE];
-static int rssiCount;  // len(rssiBuf)
-static int rssiHead;   // index of the next slot to write
+    State currentState = SCAN;
+    Beacon candidate = {};
+    Beacon activeBeacon = {};
+    const User *activeUser = nullptr;
 
-static unsigned long entryStartTime;
-static unsigned long exitStartTime;
-static unsigned long lastTime;
-static bool userRecognized;
+    int rssiBuffer[RSSI_BUF_SIZE] = {};
+    int rssiCount = 0;
+    int rssiHead = 0;
 
-// ---------------------------------------------------------------------------
-// FSM
-// ---------------------------------------------------------------------------
+    unsigned long entryStartTime = NO_TIME;
+    unsigned long exitStartTime = NO_TIME;
+    unsigned long lastSeenTime = NO_TIME;
+
+    bool sameBeacon(const Beacon &beacon, const BLEObservation &observation)
+    {
+        return beacon.valid &&
+               beacon.uuid.equalsIgnoreCase(observation.uuid) &&
+               beacon.major == observation.major &&
+               beacon.minor == observation.minor;
+    }
+
+    void clearRSSI()
+    {
+        rssiCount = 0;
+        rssiHead = 0;
+    }
+
+    void addRSSI(int rssi)
+    {
+        rssiBuffer[rssiHead] = rssi;
+        rssiHead = (rssiHead + 1) % RSSI_BUF_SIZE;
+        if (rssiCount < RSSI_BUF_SIZE)
+        {
+            ++rssiCount;
+        }
+    }
+
+    float averageRSSI()
+    {
+        if (rssiCount == 0)
+        {
+            return 0.0f;
+        }
+
+        long total = 0;
+        for (int i = 0; i < rssiCount; ++i)
+        {
+            total += rssiBuffer[i];
+        }
+        return static_cast<float>(total) / rssiCount;
+    }
+
+    void clearCandidate()
+    {
+        candidate = {};
+        clearRSSI();
+        entryStartTime = NO_TIME;
+        lastSeenTime = NO_TIME;
+    }
+
+    void endVisit(int exitTrack)
+    {
+        if (activeUser != nullptr)
+        {
+            audioPlay(exitTrack);
+        }
+
+        clearLED();
+        activeBeacon = {};
+        activeUser = nullptr;
+        clearCandidate();
+        exitStartTime = NO_TIME;
+        currentState = SCAN;
+        Serial.println("Returning to SCAN.");
+    }
+}
 
 void initFSM()
 {
-    // Start -> 1
-    curState = SCAN;
-    candidate.valid = false;
-    activeUser.valid = false;
-    activeUserProfile = nullptr;
-    rssiCount = 0;
-    rssiHead = 0;
+    currentState = SCAN;
+    candidate = {};
+    activeBeacon = {};
+    activeUser = nullptr;
+    clearRSSI();
     entryStartTime = NO_TIME;
     exitStartTime = NO_TIME;
-    lastTime = NO_TIME;
-    userRecognized = false;
+    lastSeenTime = NO_TIME;
 }
 
 State updateFSM(const FSMInput &input, unsigned long clock)
 {
-    switch (curState)
+    switch (currentState)
     {
     case SCAN:
-        // 1 -> 2: bleDetected && bleRSSI >= ENTRY_THRESHOLD
-        //   candidate.id = bleID, rssiBuf.append(bleRSSI), lastTime = clock
-        // TODO
+        if (!input.bleDetected ||
+            input.ble.rssi < ENTRY_THRESHOLD ||
+            findUser(input.ble.uuid, input.ble.major, input.ble.minor) == nullptr)
+        {
+            // Transition 1 -> 1: no strong, registered beacon is available.
+            break;
+        }
 
-        // 1 -> 1: otherwise, keep scanning
+        // Transition 1 -> 2: select the first strong registered beacon.
+        candidate = {
+            true,
+            input.ble.uuid,
+            input.ble.major,
+            input.ble.minor,
+            static_cast<float>(input.ble.rssi)};
+        clearRSSI();
+        addRSSI(input.ble.rssi);
+        entryStartTime = clock;
+        lastSeenTime = clock;
+        currentState = VERIFY;
+        Serial.println("Entering VERIFY.");
         break;
 
     case VERIFY:
-        // 2 -> 1 (c): clock - lastTime >= BLE_TIMEOUT
-        //   candidate = None, rssiBuf = [], entryStartTime = None, lastTime = None
-        // TODO
+        if (input.bleDetected && sameBeacon(candidate, input.ble))
+        {
+            if (rssiCount < RSSI_BUF_SIZE)
+            {
+                // Transition 2 -> 2(a): collect a sample before the buffer fills.
+            }
+            else
+            {
+                // Transition 2 -> 2(b): roll the full five-sample window.
+            }
+            addRSSI(input.ble.rssi);
+            candidate.avgRSSI = averageRSSI();
+            lastSeenTime = clock;
+        }
+        else if (input.bleDetected)
+        {
+            // Transition 2 -> 2(c): ignore observations for other beacons.
+        }
 
-        // 2 -> 2 (a): bleDetected && bleID == candidate.id
-        //   rssiBuf.append(bleRSSI), candidate.avgRSSI = average, lastTime = clock
-        //   (readings from other beacons are ignored)
-        // TODO
-
-        // The rest only run on ticks with no new BLE reading (!bleDetected)
-        // and once the buffer is full (rssiCount == RSSI_BUF_SIZE):
-        //
-        // 2 -> 1 (a): avg < ENTRY_THRESHOLD && entryStartTime == None
-        //   candidate = None, rssiBuf = [], entryStartTime = None, lastTime = None
-        // 2 -> 1 (b): avg < ENTRY_THRESHOLD && clock - entryStartTime >= ENTRY_DURATION
-        //   candidate = None, rssiBuf = [], entryStartTime = None, lastTime = None
-        // 2 -> 2 (b): avg >= ENTRY_THRESHOLD && entryStartTime == None
-        //   entryStartTime = clock
-        // 2 -> 2 (c): avg >= ENTRY_THRESHOLD && clock - entryStartTime < ENTRY_DURATION
-        //   (keep waiting)
-        // 2 -> 3:     avg >= ENTRY_THRESHOLD && clock - entryStartTime >= ENTRY_DURATION
-        //   activeUser = candidate, candidate = None, rssiBuf = [],
-        //   entryStartTime = None, userRecognized = lookup(activeUser.id)
-        // TODO
+        if (lastSeenTime != NO_TIME && clock - lastSeenTime >= BLE_TIMEOUT)
+        {
+            // Transition 2 -> 1(a): the selected candidate timed out.
+            Serial.println("Candidate timed out during VERIFY.");
+            clearCandidate();
+            currentState = SCAN;
+        }
+        else if (entryStartTime != NO_TIME &&
+                 clock - entryStartTime >= ENTRY_DURATION)
+        {
+            candidate.avgRSSI = averageRSSI();
+            if (rssiCount > 0 && candidate.avgRSSI >= ENTRY_THRESHOLD)
+            {
+                // Transition 2 -> 3: the verification window passed.
+                activeBeacon = candidate;
+                activeUser = findUser(activeBeacon.uuid, activeBeacon.major, activeBeacon.minor);
+                candidate = {};
+                clearRSSI();
+                entryStartTime = NO_TIME;
+                lastSeenTime = clock;
+                currentState = GREET;
+                Serial.println("Candidate verified; entering GREET.");
+            }
+            else
+            {
+                // Transition 2 -> 1(b): the verification window failed.
+                Serial.println("Candidate failed VERIFY; returning to SCAN.");
+                clearCandidate();
+                currentState = SCAN;
+            }
+        }
+        else if (!input.bleDetected)
+        {
+            // Transition 2 -> 2(d): wait for another sample or a timed decision.
+        }
         break;
 
     case GREET:
-        // 3 -> 4 (a): userRecognized
-        //   output: play personalized greeting, displayInitials(user initials)
-        // 3 -> 4 (b): !userRecognized
-        //   output: play unknown-user greeting, displayInitials("AH")
-        // Both: exitStartTime = None, rssiBuf = [], lastTime = clock
-        // TODO
+        if (activeUser != nullptr)
+        {
+            // Transition 3 -> 4(a): greet a registered user.
+            audioPlay(input.enterTrack);
+            // Show the website selection's initials, or the beacon user's if
+            // nobody is selected
+            displayInitials(input.initials != nullptr ? input.initials : activeUser->initials);
+            Serial.print("Recognized user: ");
+            Serial.println(activeUser->name);
+        }
+        else
+        {
+            // Transition 3 -> 4(b): defensive fallback if lookup no longer resolves.
+            displayInitials("AH");
+            Serial.println("Unrecognized beacon.");
+        }
+
+        clearRSSI();
+        exitStartTime = clock;
+        lastSeenTime = clock;
+        currentState = MONITOR;
+        Serial.println("Entering MONITOR.");
         break;
 
     case MONITOR:
-        // 4 -> 1 (b): clock - lastTime >= BLE_TIMEOUT
-        //   output: play goodbye, clearLED()
-        //   activeUser = None, userRecognized = false, rssiBuf = [], exitStartTime = None, lastTime = None
-        // TODO
+        if (input.bleDetected && sameBeacon(activeBeacon, input.ble))
+        {
+            // Transition 4 -> 4(a): update the active beacon's RSSI window.
+            addRSSI(input.ble.rssi);
+            activeBeacon.avgRSSI = averageRSSI();
+            lastSeenTime = clock;
+        }
 
-        // 4 -> 4 (a): bleDetected && bleID == activeUser.id
-        //   rssiBuf.append(bleRSSI), activeUser.avgRSSI = average, lastTime = clock
-        //   (other beacons are ignored: one active user at a time)
-        // TODO
-
-        // 4 -> 4 (b): clap
-        //   output: send light toggle to secondary Arduino
-        // TODO
-
-        // Exit check on activeUser.avgRSSI:
-        // 4 -> 4 (c): avg >= EXIT_THRESHOLD
-        //   exitStartTime = None
-        // 4 -> 4 (d): avg < EXIT_THRESHOLD && exitStartTime == None
-        //   exitStartTime = clock
-        // 4 -> 4 (e): avg < EXIT_THRESHOLD && clock - exitStartTime < EXIT_DURATION
-        //   (keep monitoring)
-        // 4 -> 1 (a): avg < EXIT_THRESHOLD && clock - exitStartTime >= EXIT_DURATION
-        //   output: play goodbye, clearLED()
-        //   activeUser = None, userRecognized = false, rssiBuf = [], exitStartTime = None, lastTime = None
-        // TODO
+        if (lastSeenTime != NO_TIME && clock - lastSeenTime >= BLE_TIMEOUT)
+        {
+            // Transition 4 -> 1(b): no tracked beacon observation before timeout.
+            Serial.println("Active beacon timed out.");
+            endVisit(input.exitTrack);
+        }
+        else if (input.clap)
+        {
+            // Transition 4 -> 4(b): request a light toggle and keep monitoring.
+            if (sendLightToggle())
+            {
+                Serial.println("Clap detected; light toggle requested.");
+            }
+            else
+            {
+                Serial.println("Clap detected; light toggle request rejected.");
+            }
+        }
+        else if (exitStartTime != NO_TIME &&
+                 clock - exitStartTime >= EXIT_DURATION)
+        {
+            if (rssiCount > 0 && activeBeacon.avgRSSI < EXIT_THRESHOLD)
+            {
+                // Transition 4 -> 1(a): the completed RSSI window verifies exit.
+                Serial.println("Exit verified.");
+                endVisit(input.exitTrack);
+            }
+            else
+            {
+                if (rssiCount == 0)
+                {
+                    // Transition 4 -> 4(d): no samples this window; keep waiting.
+                }
+                else
+                {
+                    // Transition 4 -> 4(e): RSSI is not low enough to verify exit.
+                }
+                clearRSSI();
+                exitStartTime = clock;
+            }
+        }
+        else
+        {
+            // Transition 4 -> 4(c): continue until the RSSI window is evaluated.
+        }
         break;
     }
 
-    return curState;
+    return currentState;
 }

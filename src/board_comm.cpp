@@ -83,6 +83,10 @@ void updateBoardComm()
             break;
 
         case LinkState::FAULT:
+            // Recover once the secondary is idle again
+            if (digitalRead(ACK_PIN) == LOW) {
+                state = LinkState::IDLE;
+            }
             break;
     }
 #else

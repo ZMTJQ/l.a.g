@@ -19,13 +19,16 @@ struct FSMInput
     bool bleDetected;    // true if a new BLE observation arrived this tick
     BLEObservation ble;  // bleID (uuid/major/minor) and bleRSSI; only valid if bleDetected
     bool clap;           // true if a clap was detected this tick
+    int enterTrack;      // track to play on greet 
+    int exitTrack;       // track to play on goodbye
+    const char *initials; // initials to show on greet
 };
 
 // Tunable constants (spec section 4)
-const int ENTRY_THRESHOLD = -65;              // dBm
-const int EXIT_THRESHOLD = -75;               // dBm
-const unsigned long ENTRY_DURATION = 3000;    // ms
-const unsigned long EXIT_DURATION = 3000;     // ms
+const int ENTRY_THRESHOLD = -37;              // dBm
+const int EXIT_THRESHOLD = -50;               // dBm
+const unsigned long ENTRY_DURATION = 2000;    // ms
+const unsigned long EXIT_DURATION = 2000;     // ms
 const unsigned long BLE_TIMEOUT = 5000;       // ms, no readings from tracked beacon -> treat as gone
 const int RSSI_BUF_SIZE = 5;
 

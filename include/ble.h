@@ -15,10 +15,10 @@ struct BLEObservation
 // init ble hardware, start scanning
 bool initBLE();
 
-// Services the BLE stack. Call once per main-loop iteration.
+// Restarts duplicate-filtered scanning periodically.
 void pollBLE();
 
-// Returns the next valid iBeacon observation, or false when none are available.
+// Processes at most one queued device and returns true for a valid iBeacon.
 bool getNextBLEObservation(BLEObservation &observation);
 
 #endif

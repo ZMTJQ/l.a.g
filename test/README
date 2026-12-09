@@ -9,3 +9,90 @@ in the development cycle.
 
 More information about PlatformIO Unit Testing:
 - https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
+
+
+
+1. FSM
+g++ -std=c++17 -I test/mocks -I include \
+test/test_fsm.cpp src/state_machine.cpp src/users.cpp \
+-o test/test_fsm
+
+./test/test_fsm
+
+
+2. BLE
+g++ -std=c++17 -I test/mocks -I include \
+test/ble_test_main_sw.cpp src/ble.cpp \
+-o test/ble_test_main_sw
+
+./test/ble_test_main_sw
+
+
+3. Microphone
+g++ -std=c++17 -I test/mocks -I include \
+test/mic_test_main_sw.cpp src/clap_detector.cpp \
+-o test/mic_test_main_sw
+
+./test/mic_test_main_sw
+
+
+4. Audio
+g++ -std=c++17 -I test -I test/mocks -I include \
+test/audio_test_main_sw.cpp src/audio_player.cpp \
+-o test/audio_test_main_sw
+
+./test/audio_test_main_sw
+
+
+5. User lookup
+g++ -std=c++17 -I test/mocks -I include \
+test/user_lookup_test.cpp src/users.cpp \
+-o test/user_lookup_test
+
+./test/user_lookup_test
+
+
+6. Track Link — Secondary Arduino (sender)
+g++ -std=c++17 \
+  -I test/mocks \
+  -I include \
+  test/track_link_test_main.cpp \
+  src/track_link.cpp \
+  -o test/track_link_secondary
+
+./test/track_link_secondary
+
+
+7. Track Link — Primary Arduino (receiver)
+g++ -std=c++17 \
+  -DLAG_PRIMARY \
+  -I test/mocks \
+  -I include \
+  test/track_link_test_main.cpp \
+  src/track_link.cpp \
+  -o test/track_link_primary
+
+./test/track_link_primary
+
+
+8. Board Comm - Secondary Arduino
+g++ -std=c++17 \
+  -I test/mocks \
+  -I include \
+  test/board_comm_test.cpp \
+  src/board_comm.cpp \
+  -o test/board_comm_secondary
+
+./test/board_comm_secondary
+
+
+9. Board Comm - Primary Arduino
+g++ -std=c++17 \
+  -DLAG_PRIMARY \
+  -I test/mocks \
+  -I include \
+  test/board_comm_test.cpp \
+  src/board_comm.cpp \
+  -o test/board_comm_primary
+
+./test/board_comm_primary

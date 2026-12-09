@@ -1,8 +1,11 @@
 #include <unity.h>
 #include <Arduino.h>
 #include <cstring>
-inline void delay(unsigned long ms) { fakeTime += ms; }
 #include "../../src/wifi_controller.cpp"
+
+unsigned long fakeMillis = 0;
+unsigned long totalDelayMs = 0;
+bool resetRequested = false;
 
 // Wrap fixture JSON as a device response; encryption itself is not under test.
 static std::vector<uint8_t> reply(const char* json)

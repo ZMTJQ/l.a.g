@@ -4,6 +4,10 @@
 #include <Arduino.h>
 #include "../../src/board_comm.cpp"
 
+unsigned long fakeMillis = 0;
+unsigned long totalDelayMs = 0;
+bool resetRequested = false;
+
 void setUp()
 {
     fakeTime = 0;

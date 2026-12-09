@@ -76,23 +76,37 @@ g++ -std=c++17 \
 
 
 8. Board Comm - Secondary Arduino
-g++ -std=c++17 \
-  -I test/mocks \
-  -I include \
-  test/board_comm_test.cpp \
-  src/board_comm.cpp \
-  -o test/board_comm_secondary
+clang -std=c11 -I .pio/libdeps/uno_r4_wifi/Unity/src \
+  -c .pio/libdeps/uno_r4_wifi/Unity/src/unity.c -o /tmp/unity.o
 
-./test/board_comm_secondary
+clang++ -std=c++17 -DCOMM_TEST \
+  -I test/mocks -I include \
+  -I .pio/libdeps/uno_r4_wifi/Unity/src \
+  test/test_secondary/test_secondary.cpp /tmp/unity.o \
+  -o test/test_secondary/secondary_test
 
+./test/test_secondary/secondary_test
 
 9. Board Comm - Primary Arduino
-g++ -std=c++17 \
-  -DLAG_PRIMARY \
-  -I test/mocks \
-  -I include \
-  test/board_comm_test.cpp \
-  src/board_comm.cpp \
-  -o test/board_comm_primary
+clang -std=c11 -I .pio/libdeps/uno_r4_wifi/Unity/src \
+  -c .pio/libdeps/uno_r4_wifi/Unity/src/unity.c -o /tmp/unity.o
 
-./test/board_comm_primary
+clang++ -std=c++17
+  -DCOMM_TEST \
+  -DLAG_PRIMARY \
+  -I test/mocks -I include \
+  -I .pio/libdeps/uno_r4_wifi/Unity/src \
+  test/test_secondary/test_secondary.cpp /tmp/unity.o \
+  -o test/test_secondary/secondary_test
+
+./test/test_primary/test_primary.cpp
+
+10. WiFi
+clang++ -std=c++17 \
+  -I test/mocks -I include \
+  -I .pio/libdeps/uno_r4_wifi/Unity/src \
+  -I .pio/libdeps/secondary/ArduinoJson/src \
+  test/test_wifi/test_wifi.cpp /tmp/unity.o \
+  -o test/test_wifi/wifi_test
+
+./test/test_wifi/wifi_test

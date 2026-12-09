@@ -1,3 +1,4 @@
+#ifdef MIC_TEST
 
 #include <Arduino.h>
 #include "clap_detector.h"
@@ -42,3 +43,5 @@ void loop() {
         Serial.println(clapGetPeakLevel());
     }
 }
+
+#endif // MIC_TEST

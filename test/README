@@ -91,15 +91,13 @@ clang++ -std=c++17 -DCOMM_TEST \
 clang -std=c11 -I .pio/libdeps/uno_r4_wifi/Unity/src \
   -c .pio/libdeps/uno_r4_wifi/Unity/src/unity.c -o /tmp/unity.o
 
-clang++ -std=c++17
-  -DCOMM_TEST \
-  -DLAG_PRIMARY \
+clang++ -std=c++17 -DCOMM_TEST -DLAG_PRIMARY \
   -I test/mocks -I include \
   -I .pio/libdeps/uno_r4_wifi/Unity/src \
-  test/test_secondary/test_secondary.cpp /tmp/unity.o \
-  -o test/test_secondary/secondary_test
+  test/test_primary/test_primary.cpp /tmp/unity.o \
+  -o test/test_primary/primary_test
 
-./test/test_primary/test_primary.cpp
+./test/test_primary/primary_test
 
 10. WiFi
 clang++ -std=c++17 \
